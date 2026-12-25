@@ -1,7 +1,7 @@
 // Content / trust checks (E-E-A-T, YMYL). Ported from legacy intel/app/quality.py. Deterministic, no LLM.
 import { pathOf, hostOf, isPrivatePath } from "../lib/url.js";
 
-const CLAIM = /\b(guarantee[sd]?|guaranteed results?|100\s?% (?:results?|success|guaranteed|accurate|solution)|permanent (?:solution|cure)|instant results?|cures?|cured|miracle\w*)\b/gi;
+const CLAIM = /\b(guaranteed|guarantee[sd]?\s+(?:results?|success|rankings?|outcomes?|returns?|profits?|admission|placement|cure)|we guarantee|guaranteed results?|100\s?% (?:results?|success|guaranteed|accurate|solution)|permanent (?:solution|cure)|instant results?|cures?|cured|miracle\w*)\b/gi;
 const YMYL = /\b(health|disease|illness|medical|medicine|cancer|infertility|pregnan\w*|depression|legal|court|lawsuit|divorce case|financial|debt|loans?|money problems?)\b/gi;
 const DISCLAIMER = /disclaimer|not a substitute|for guidance only|entertainment purposes|results may vary|consult (?:a|your) (?:doctor|lawyer|physician|professional)/i;
 const EXPERIENCE = /\b\d+\s*\+?\s*(?:years?|yrs)\b|\byears of (?:experience|practice)\b/i;

@@ -6,6 +6,7 @@ import { canAddSite } from "../lib/quota.js";
 import { normalizeUrl } from "../lib/url.js";
 import { assertUrlShape, resolvePublic } from "../lib/ssrf.js";
 import { auth, ownSite, requireRole, wrap } from "../middleware/auth.js";
+import { ISSUE_META } from "../seo/issues.js";
 
 export function parseSiteUrl(input) {
   const raw = /^https?:\/\//i.test(input) ? input : `https://${input}`;
@@ -60,7 +61,7 @@ export function siteRoutes(app) {
       const [[rep]] = await db.query("SELECT id, score, pages, issues_high, issues_med, issues_low, created_at FROM reports WHERE run_id=? AND kind='audit' LIMIT 1", [lastDone.id]);
       report = rep || null;
     }
-    res.json({ site: { ...site, config_json: json(site.config_json) }, runs, summary, issues, report, role: req.org.role });
+    res.json({ site: { ...site, config_json: json(site.config_json) }, runs, summary, issues, report, role: req.org.role, issueMeta: ISSUE_META });
   }));
 
   app.patch("/sites/:id", auth, requireRole("admin"), wrap(async (req, res) => {

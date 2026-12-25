@@ -1,13 +1,25 @@
 import Link from "next/link";
-import { APP_NAME, LEGAL_UPDATED, SUPPORT_EMAIL } from "../../lib/site";
+import { APP_NAME, LEGAL_UPDATED, SITE_URL, SUPPORT_EMAIL } from "../../lib/site";
 
-export const metadata = { title: `Privacy Policy | ${APP_NAME}` };
+export const metadata = {
+  title: `Privacy Policy | ${APP_NAME}`,
+  description: `${APP_NAME}'s Privacy Policy explains what data we collect, how we use Google Search Console data, and the choices you have.`,
+  ...(SITE_URL && { alternates: { canonical: `${SITE_URL}/privacy` } }),
+};
 
 const Contact = () => (SUPPORT_EMAIL ? <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> : "the support email shown in the app");
 
 export default function Privacy() {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: `Privacy Policy | ${APP_NAME}`,
+    url: SITE_URL ? `${SITE_URL}/privacy` : undefined,
+    description: `${APP_NAME}'s Privacy Policy explains what data we collect, how we use Google Search Console data, and the choices you have.`,
+  };
   return (
     <div className="wrap page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       <article className="card legal">
         <h1>Privacy Policy</h1>
         <p className="muted">Last updated: {LEGAL_UPDATED}</p>

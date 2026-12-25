@@ -58,6 +58,9 @@ Rules:
 | Internal linking suggestions | `api/src/seo/links.js` |
 | Content optimisation (on-page score) | `api/src/seo/content.js` |
 | Keyword research + clustering | `api/src/seo/keywords.js` |
+| Structured data parsing + validation | `api/src/seo/schema.js` |
+| AEO: answer readiness signals, score, issues, question coverage | `api/src/seo/aeo.js`, `api/src/routes/aeo.js` |
+| GEO: AI-search readiness (robots AI bots, llms.txt, entity schema) + answer analysis (mentions, rank, citations) | `api/src/seo/geo.js`, `api/src/routes/geo.js` |
 | Local AI engine (Ollama) | `api/src/ai/*`, `api/src/workers/ai.js` |
 | Suggestions + approval workflow | `api/src/routes/ai.js` |
 | Search Console OAuth + sync | `api/src/routes/google.js`, `api/src/workers/gsc.js` |
@@ -83,6 +86,21 @@ Rules:
    pushes changes to the customer's site.
 4. If Ollama is unreachable, `/health/ready` reports `ai: false`, AI endpoints return `503 ai_disabled`, and every
    deterministic feature keeps working.
+
+## 5b. Data flow: AEO and GEO
+
+* **AEO** runs inside the audit: `analyze.js` extracts question headings, the block under each one (type + word count), FAQ widgets,
+  author/date, lists/tables, evidence words and a field-level JSON-LD report (`schema.js`), then scores the page (`aeo.js`).
+  The worker stores `pages.aeo_json/aeo_score`, emits `aeo_*` issues and puts the site average in the report (`report.aeo`).
+  `GET /sites/:id/aeo` adds question coverage: question-form Search Console queries + keywords matched to the pages' headings.
+  AI task `answer` (optional, Ollama) rewrites the passage under a question answer-first; it goes through the normal approval queue.
+* **GEO readiness** also runs inside the audit (`geo.js::geoReadiness`): robots.txt groups for GPTBot/ClaudeBot/PerplexityBot/...,
+  `/llms.txt`, Organization/Person schema + sameAs on the homepage, About page, author/date/evidence coverage, average AEO score.
+  Result: `report.geo` + `geo_*` issues. Blocking AI bots is reported as a *choice*, severity low.
+* **GEO tracking** is user-fed: prompts per site, answers pasted or imported from CSV (`source` = manual/csv; `api` is reserved for a
+  future permitted-API integration). `geo.js::analyzeAnswer` finds brand + competitor mentions (aliases, compact form, 1-typo fuzzy on
+  long names), list rank, first-mention position and cited URLs/domains. Metrics (mention rate, citation rate, weekly trend, share of
+  voice) are SQL aggregates over `geo_answers` / `geo_mentions`. We never scrape ChatGPT, Gemini or Perplexity.
 
 The LLM is never asked for traffic, search-volume, ranking or backlink numbers. Those come only from Search Console
 (observed) or are labelled *estimated* (autocomplete heuristics). We do not claim a proprietary keyword or backlink database.

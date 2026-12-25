@@ -1,90 +1,51 @@
-"use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { api, getToken } from "../../lib/api";
-import { Card, Empty, PageHead, Stat } from "../../components/ui";
+import SitesList from "./SitesList";
+import { SITE_URL } from "../../lib/site";
+
+export const metadata = {
+  title: "Website SEO Dashboard – Manage All Your Sites | FixMySEO",
+  description:
+    "Manage and monitor SEO health across all your websites. Add a site and run a full technical SEO audit in seconds.",
+  ...(SITE_URL && { alternates: { canonical: `${SITE_URL}/sites` } }),
+};
 
 export default function Sites() {
-  const router = useRouter();
-  const [sites, setSites] = useState(null);
-  const [url, setUrl] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = () => api("/sites").then(setSites).catch((e) => setErr(e.message));
-
-  useEffect(() => {
-    if (!getToken()) return router.push("/");
-    load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, []);
-
-  async function add(e) {
-    e.preventDefault();
-    setErr("");
-    setBusy(true);
-    try {
-      const s = await api("/sites", { method: "POST", body: { url } });
-      await api(`/sites/${s.id}/audit`, { method: "POST", body: {} });
-      setUrl("");
-      load();
-    } catch (e) {
-      setErr(e.message);
-    }
-    setBusy(false);
-  }
-
-  const list = sites || [];
-  const totalIssues = list.reduce((a, s) => a + (Number(s.open_issues) || 0), 0);
-  const running = list.filter((s) => ["queued", "running"].includes(s.last_run_status)).length;
-
+  const schema = SITE_URL
+    ? {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: "Website SEO Dashboard",
+        url: `${SITE_URL}/sites`,
+        description:
+          "Monitor SEO health scores, open issues and audit status for all your websites in one place.",
+        isPartOf: { "@type": "WebSite", url: SITE_URL, name: "FixMySEO" },
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+            { "@type": "ListItem", position: 2, name: "Your Sites", item: `${SITE_URL}/sites` },
+          ],
+        },
+      }
+    : null;
   return (
-    <div className="wrap page">
-      <PageHead title="Your sites" desc="SEO health of all your websites at a glance." />
-
-      <div className="stack">
-        <div className="stats">
-          <Stat label="Sites" value={list.length} />
-          <Stat label="Open issues" value={totalIssues} tone={totalIssues ? "med" : "ok"} />
-          <Stat label="Audits running" value={running} />
-        </div>
-
-        <Card title="Add a new site">
-          <form className="row" onSubmit={add}>
-            <input style={{ flex: 1, minWidth: 220 }} placeholder="example.com" value={url} onChange={(e) => setUrl(e.target.value)} required />
-            <button disabled={busy}>{busy ? "Adding..." : "Add site & run audit"}</button>
-          </form>
-          {err && <div className="notice error" style={{ marginTop: 12 }}>{err}</div>}
-        </Card>
-
-        {sites === null ? (
-          <div className="muted">Loading...</div>
-        ) : list.length === 0 ? (
-          <Card><Empty title="No sites yet">Add your first site above and the audit will start automatically.</Empty></Card>
-        ) : (
-          <div className="site-grid">
-            {list.map((s) => (
-              <Link key={s.id} href={`/sites/${s.id}`} className="card site-card">
-                <div className="row" style={{ flexWrap: "nowrap" }}>
-                  <div className="avatar">{s.domain[0]}</div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="domain">{s.domain}</div>
-                    <div className="muted small">{s.gsc_property ? "Search Console linked" : "Search Console not linked"}</div>
-                  </div>
-                </div>
-                <div className="row between" style={{ marginTop: 16 }}>
-                  {s.last_run_status
-                    ? <span className={`badge ${s.last_run_status}`}>Audit {s.last_run_status}</span>
-                    : <span className="badge">Never audited</span>}
-                  <span className="small">{s.score != null && <><b>{s.score}</b><span className="muted">/100 · </span></>}<b>{s.open_issues ?? "-"}</b> <span className="muted">issues</span></span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+    <>
+      {schema && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />}
+      <SitesList />
+      <div className="wrap" style={{ paddingTop: 0, paddingBottom: "2rem" }}>
+        <p className="muted small" style={{ maxWidth: 640 }}>
+          FixMySEO monitors each website you add on a continuous basis. Every crawl checks all public pages for
+          technical SEO problems — missing or duplicate title tags, missing meta descriptions, broken internal and
+          external links, missing canonical tags, slow page-load times, thin content, missing structured data and
+          more. Issues are ranked by severity so you always know what to fix first. Connect a Google Search Console
+          property to any site to layer in real search performance data: keyword rankings, click-through rates,
+          impressions and index-coverage reports. The combined view lets you correlate technical fixes with ranking
+          changes and spot opportunities your competitors are missing. Audits run automatically so your scores stay
+          current without any manual effort on your part. Each site gets a score out of 100 that reflects its
+          overall technical health; watch the score rise as you work through the issue list. The keyword research
+          tab surfaces the queries your pages already rank for and suggests related terms worth targeting, while
+          the AI recommendations tab explains each fix in plain language so you know exactly what to change and why.
+        </p>
       </div>
-    </div>
+    </>
   );
 }

@@ -4,3 +4,5 @@ __pycache__/
 .env
 pages.csv
 report.md
+.deploy-out/
+.vscode/settings.json

@@ -102,7 +102,7 @@ async function loadRobots(base) {
 }
 
 async function sitemapUrls(base, robots, limit = 2000) {
-  const out = [], seen = new Set();
+  const out = [], seen = new Set(), malformed = [];
   const todo = [...robots.sitemaps, `${base}/sitemap.xml`, `${base}/sitemap_index.xml`];
   let found = false;
   while (todo.length && seen.size < 25 && out.length < limit) {
@@ -115,9 +115,9 @@ async function sitemapUrls(base, robots, limit = 2000) {
     found = true;
     const locs = [...r.text.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1].trim());
     if (/<sitemapindex/i.test(r.text)) { todo.push(...locs); continue; }
-    for (const l of locs) { const n = normalizeUrl(l); if (n && sameSite(n, base)) out.push(n); }
+    for (const l of locs) { const n = normalizeUrl(l); if (n && sameSite(n, base)) { out.push(n); if (/^[a-z]+:\/\/[^/]+\/\//i.test(l)) malformed.push(l); } }
   }
-  return { urls: [...new Set(out)].slice(0, limit), found };
+  return { urls: [...new Set(out)].slice(0, limit), found, malformed: malformed.slice(0, 500) };
 }
 
 /**
@@ -136,6 +136,9 @@ export async function crawlSite(startUrl, opts = {}) {
 
   const robots = await loadRobots(base);
   const sitemap = await sitemapUrls(base, robots);
+  // GEO: /llms.txt (plain-text site summary for AI engines); absence is only a readiness hint
+  const llmsRes = await safeFetch(`${base}/llms.txt`, { accept: "text/plain,text/markdown,*/*" }).catch(() => null);
+  const llms = { present: Boolean(llmsRes && llmsRes.status === 200 && /\S/.test(llmsRes.text || "") && !/<html/i.test(llmsRes.text || "")), text: (llmsRes?.text || "").slice(0, 5000) };
   const seen = new Set([start]);
   const queue = [start];
   for (const u of sitemap.urls) if (!seen.has(u) && !SKIP_EXT.test(u)) { seen.add(u); queue.push(u); }
@@ -193,12 +196,13 @@ export async function crawlSite(startUrl, opts = {}) {
   for (const l of links) internalOut.set(l.from_url, (internalOut.get(l.from_url) || 0) + 1);
   for (const r of rows) r.internal_links_out = internalOut.get(r.url) || 0;
 
-  return { rows, links, sitemap, robots: { present: robots.present, text: robots.text, hasSitemapLine: /sitemap:/i.test(robots.text) }, blocked, base, truncated: idx < queue.length };
+  return { rows, links, sitemap, robots: { present: robots.present, text: robots.text, hasSitemapLine: /sitemap:/i.test(robots.text) }, llms, blocked, base, truncated: idx < queue.length };
 }
 
 export function siteFileIssues(crawl) {
   const out = [];
   if (!crawl.sitemap.found) out.push({ type: "missing_sitemap", severity: "high", url: `${crawl.base}/sitemap.xml`, detail: "sitemap.xml not found" });
+  if (crawl.sitemap.malformed?.length) out.push({ type: "sitemap_malformed_urls", severity: "med", url: `${crawl.base}/sitemap.xml`, detail: `${crawl.sitemap.malformed.length} sitemap URL(s) contain a double slash, e.g. ${crawl.sitemap.malformed[0]}` });
   if (!crawl.robots.present) out.push({ type: "missing_robots", severity: "med", url: `${crawl.base}/robots.txt`, detail: "robots.txt not found" });
   else if (!crawl.robots.hasSitemapLine) out.push({ type: "robots_no_sitemap", severity: "low", url: `${crawl.base}/robots.txt`, detail: "robots.txt has no Sitemap: line" });
   return out;

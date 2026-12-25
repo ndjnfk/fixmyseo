@@ -6,6 +6,9 @@ import { crawlSite, siteFileIssues } from "../seo/crawler.js";
 import { detectIssues, summarize } from "../seo/issues.js";
 import { qualityIssues, siteStats } from "../seo/quality.js";
 import { saveAuditReport } from "../seo/report.js";
+import { aeoIssues, aeoSummary } from "../seo/aeo.js";
+import { geoReadiness } from "../seo/geo.js";
+import { getConfig } from "../lib/automation.js";
 
 const chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out; };
 
@@ -23,13 +26,18 @@ export const crawlHandlers = {
       maxPages, onProgress: (done, total) => ctx.progress(5 + 85 * (done / Math.max(total, 1))),
     });
     const { rows, links } = crawl;
+    const geo = geoReadiness({ rows, base: crawl.base, robotsText: crawl.robots.text, llms: crawl.llms, brand: getConfig(site).geo?.brand });
     const issues = [
       ...detectIssues(rows, { base: crawl.base, linkGraph: links, sitemapUrls: crawl.sitemap.urls, robotsBlocked: crawl.blocked }),
       ...siteFileIssues(crawl),
       ...qualityIssues(rows, crawl.base),
+      ...aeoIssues(rows),
+      ...geo.issues,
     ];
     const summary = summarize(issues, rows);
     summary._site = siteStats(rows);
+    summary._aeo = aeoSummary(rows);
+    summary._geo = { score: geo.score, checks: geo.checks, bots: geo.bots, llms: crawl.llms?.present || false };
     summary._crawl = { sitemap_found: crawl.sitemap.found, sitemap_urls: crawl.sitemap.urls.length, robots: crawl.robots.present, blocked: crawl.blocked.length, truncated: crawl.truncated };
     await ctx.progress(92);
 
@@ -43,12 +51,13 @@ export const crawlHandlers = {
       for (const part of chunk(rows, 200)) {
         await conn.query(
           `INSERT INTO pages (org_id,site_id,run_id,url,status,title,meta_description,h1,h1_count,canonical,robots_meta,lang,schema_types,word_count,
-             response_time_s,inlinks,imgs_no_alt,content_hash,signals_json,text_excerpt,h2s_json,internal_links_out,redirected_to) VALUES ?`,
+             response_time_s,inlinks,imgs_no_alt,content_hash,signals_json,text_excerpt,h2s_json,internal_links_out,redirected_to,aeo_score,aeo_json) VALUES ?`,
           [part.map((p) => [site.org_id, site.id, runId, p.url.slice(0, 1000), String(p.status).slice(0, 20), (p.title || "").slice(0, 500), p.meta_desc || null,
             (p.h1 || "").slice(0, 500), p.h1_count ?? null, (p.canonical || "").slice(0, 1000) || null, (p.robots_meta || "").slice(0, 100) || null,
             (p.lang || "").slice(0, 20) || null, (p.schema_types || "").slice(0, 500) || null, p.word_count ?? null, p.time_s ?? null, p.inlinks ?? 0,
             p.imgs_no_alt ?? null, p.content_hash || null, JSON.stringify(p.signals || {}), p.text ? p.text.slice(0, 20000) : null,
-            JSON.stringify(p.h2s || []), p.internal_links_out ?? null, p.redirected_to ? p.redirected_to.slice(0, 1000) : null])]);
+            JSON.stringify(p.h2s || []), p.internal_links_out ?? null, p.redirected_to ? p.redirected_to.slice(0, 1000) : null,
+            p.aeo_score ?? null, p.aeo ? JSON.stringify(p.aeo) : null])]);
       }
       for (const part of chunk(links.slice(0, 50000), 500)) {
         await conn.query("INSERT INTO page_links (org_id,site_id,run_id,from_url,to_url,anchor,nofollow) VALUES ?",

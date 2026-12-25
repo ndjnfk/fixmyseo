@@ -22,7 +22,8 @@ const shared = {
   NODE_ENV: "production",
   DB_HOST: env.DB_HOST || "127.0.0.1", DB_PORT: env.DB_PORT || "3306", DB_USER: env.DB_USER, DB_PASSWORD: env.DB_PASSWORD,
   DB_NAME: env.DB_NAME || "fixmyseo", REDIS_URL: env.REDIS_URL, JWT_SECRET: env.JWT_SECRET, ENC_KEY: env.ENC_KEY,
-  WEB_ORIGIN: APP_URL, APP_URL,
+  // CORS origin = scheme + host only (a sub-path like /fixmyseo is not part of the browser's Origin header)
+  WEB_ORIGIN: new URL(APP_URL).origin, APP_URL,
   OLLAMA_URL: env.OLLAMA_URL || "http://127.0.0.1:11434", OLLAMA_MODEL: env.OLLAMA_MODEL || "qwen2.5:1.5b", AI_ENABLED: env.AI_ENABLED || "1",
   GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID || "", GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET || "",
   GOOGLE_REDIRECT_URI: `${APP_URL}/api/google/callback`,

@@ -73,6 +73,15 @@ export function insightRoutes(app) {
     if (of("slow_response").length) add("improve", "slow", `${plural(of("slow_response").length, "slow page")}`, "These pages took over 2 seconds to respond.", "Enable caching/CDN, compress images and remove heavy scripts.", { urls: urlsOf(of("slow_response")), weight: 4 });
     if (!site.gsc_property) add("improve", "gsc", "Search Console not connected", "Without it you cannot see real searches, clicks or positions.", "Open the Search Console tab and connect your Google account.", { tab: "search-console", weight: 8 });
 
+    // AEO / GEO (answer engines and AI search)
+    if (of("aeo_faq_schema_mismatch").length) add("caution", "aeo_faq_mismatch", `${plural(of("aeo_faq_schema_mismatch").length, "page")} with FAQ schema that is not on the page`, of("aeo_faq_schema_mismatch")[0].detail + " Google treats hidden FAQ markup as spam.", "Show the questions and answers on the page, or remove the FAQPage schema.", { urls: urlsOf(of("aeo_faq_schema_mismatch")), weight: 7, tab: "aeo" });
+    if (of("aeo_schema_invalid").length) add("caution", "aeo_schema_invalid", `${plural(of("aeo_schema_invalid").length, "page")} with incomplete structured data`, of("aeo_schema_invalid")[0].detail, "Fill the missing fields so the markup is eligible for rich results and AI citations.", { urls: urlsOf(of("aeo_schema_invalid")), weight: 5, tab: "aeo" });
+    if (of("aeo_question_no_answer").length) add("improve", "aeo_answers", `${plural(of("aeo_question_no_answer").length, "page")} ask questions without answering them directly`, of("aeo_question_no_answer")[0].detail + " Answer engines (Google AI Overviews, ChatGPT, Perplexity) lift short direct answers.", "Put a 15-90 word direct answer under each question heading. Use AEO -> page detail -> Draft answer (AI).", { urls: urlsOf(of("aeo_question_no_answer")), weight: 6, tab: "aeo" });
+    if (of("geo_no_entity_schema").length) add("improve", "geo_entity", "AI engines cannot identify your brand as an entity", "The homepage has no Organization / LocalBusiness / Person schema.", "Add Organization JSON-LD with name, url, logo, description and sameAs links to your profiles.", { urls: urlsOf(of("geo_no_entity_schema")), weight: 6, tab: "geo" });
+    if (of("geo_ai_bot_blocked").length) add("caution", "geo_bots", "AI crawlers are blocked in robots.txt", of("geo_ai_bot_blocked")[0].detail, "Allow them unless opting out of AI answers is a deliberate decision.", { weight: 4, tab: "geo" });
+    const [[geoPrompts]] = await db.query("SELECT COUNT(*) n FROM geo_prompts WHERE site_id=?", [site.id]);
+    if (!Number(geoPrompts.n)) add("improve", "geo_setup", "AI visibility (GEO) tracking not set up", "You cannot see whether ChatGPT, Gemini or Perplexity mention your brand.", "Open the GEO tab, add 5-10 prompts your customers would ask an AI, and paste the answers you get.", { tab: "geo", weight: 3 });
+
     items.sort((a, b) => LEVEL[a.level] - LEVEL[b.level] || b.weight - a.weight);
     res.json({ ready: true, items: items.map(({ weight, ...i }) => i) });
   }));

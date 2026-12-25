@@ -78,7 +78,35 @@ Rate limited: 20 requests / 10 min / IP on `/auth/*`.
 | GET | `/sites/:id/suggestions?status=` | suggestions list |
 | POST | `/suggestions/:id/approve` / `reject` / `apply` | editor; writes audit log |
 
+| POST | `/sites/:id/ai/answer` | `{ url, question }` answer-first rewrite of the passage under a question heading (AEO) |
+
 `503 { error: "ai_disabled" }` when Ollama is unreachable or `AI_ENABLED=0`.
+
+## AEO (answer engine optimisation) — read-only over the latest audit
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/sites/:id/aeo` | `{ ready, summary: {score, pages, questions, direct_answers, with_faq_schema, ...}, pages: [{url, score, questions, direct, faq_schema, schema_errors, author, dated}], issues: {counts, items}, questions: [{question, source, impressions, covered: answered|partial|none, page}] }` |
+| GET | `/sites/:id/aeo/page?url=` | checklist (`checks`, `todo`), `signals` (question headings with answer length/excerpt, FAQ widgets, author, dates, schema report), `faq_jsonld` generated from the visible Q&A |
+
+Issue types `aeo_*` (question without direct answer, FAQ schema mismatch, invalid schema fields, long paragraphs, missing author/date, stale content...) land in the normal `issues` table and in reports (`report.aeo.score`, `delta.aeo`).
+
+## GEO (AI search visibility)
+Readiness is computed by the crawl worker (`report.geo = {score, checks, bots}`; issues `geo_*`: AI bots blocked in robots.txt, no llms.txt, no entity schema, no sameAs).
+Tracking: answers are supplied by the user (paste or CSV), never scraped. Analysis is deterministic (brand/competitor aliases, list rank, cited URLs).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/sites/:id/geo` | brand, competitors, readiness, prompts (with per-prompt stats), limits, `metrics: {total, by_engine, trend (weekly), share_of_voice, cited_domains}`, recent answers |
+| PUT | `/sites/:id/geo/brand` | editor; `{ brand, aliases }` (stored in `sites.config_json.geo`) |
+| POST / DELETE | `/sites/:id/geo/competitors[/:cid]` | editor; `{ name, aliases, domains }`, max 20 |
+| POST | `/sites/:id/geo/prompts` | editor; `{ prompts: "one per line" | [..], category? }`; `402` when `plan.limits.geo_prompts` is reached |
+| PATCH / DELETE | `/sites/:id/geo/prompts/:pid` | editor; `{ active, category }` / delete (answers cascade) |
+| POST | `/sites/:id/geo/answers` | editor; `{ prompt_id, engine, answer, collected_at? }`; quota `geo_answers` (monthly); `409` for an identical answer |
+| POST | `/sites/:id/geo/import` | editor; `{ csv }` with header `prompt,engine,answer[,collected_at][,category]`; unknown prompts are created within the plan limit |
+| GET | `/sites/:id/geo/answers?prompt_id=&engine=&limit=` | list with analysis; `GET /sites/:id/geo/answers/:aid` full text; `DELETE` editor |
+| POST | `/sites/:id/geo/reanalyze` | editor; re-run analysis on stored answers after changing brand aliases / competitors (no quota) |
+
+Engines: `chatgpt, gemini, perplexity, claude, copilot, google_ai_overview, other` (free-text input is normalised).
 
 ## Search Console
 Unchanged paths: `GET /google/auth-url`, `GET /google/callback`, `GET /google/status`, `DELETE /google/connection`,
@@ -93,4 +121,4 @@ Unchanged paths: `GET /google/auth-url`, `GET /google/callback`, `GET /google/st
 | POST | `/billing/webhook/:provider` | raw body; header `x-webhook-signature` = HMAC-SHA256(secret, body); idempotent |
 
 Plan limits (stored in `plans.limits_json`, not in code):
-`{ sites, crawl_pages, ai_ops, scheduled_audits: "none|weekly|daily", gsc: bool, export: "basic|full" }`.
+`{ sites, crawl_pages, ai_ops, scheduled_audits: "none|weekly|daily", gsc: bool, export: "basic|full", aeo: bool, geo_prompts: n, geo_answers: n/month }`.

@@ -12,6 +12,7 @@ export const INPUT_SCHEMAS = {
   faq: z.object({ url: z.string().url().max(1000) }),
   "cluster-names": z.object({}).default({}),
   explain: z.object({ issue_type: z.string().min(2).max(60) }),
+  answer: z.object({ url: z.string().url().max(1000), question: z.string().trim().min(5).max(220) }),
 };
 
 async function latestRunId(siteId) {
@@ -24,10 +25,10 @@ async function pageFor(site, url) {
   if (!runId) throw new AiError("run an audit first so the page content is available", "AI_NO_AUDIT");
   const n = normalizeUrl(url) || url;
   const [[p]] = await db.query(
-    "SELECT url, title, meta_description, h1, h2s_json, text_excerpt, inlinks FROM pages WHERE run_id=? AND site_id=? AND url IN (?, ?) AND status='200' LIMIT 1",
+    "SELECT url, title, meta_description, h1, h2s_json, text_excerpt, inlinks, aeo_json FROM pages WHERE run_id=? AND site_id=? AND url IN (?, ?) AND status='200' LIMIT 1",
     [runId, site.id, n, url]);
   if (!p) throw new AiError("page not found in the latest audit (is it crawlable and on this site?)", "AI_PAGE_NOT_FOUND");
-  return { ...p, h2s: json(p.h2s_json) || [] };
+  return { ...p, h2s: json(p.h2s_json) || [], aeo: json(p.aeo_json) };
 }
 
 async function queriesFor(site, { page, like } = {}) {
@@ -53,6 +54,12 @@ export async function prepareTask(task, site, input) {
     case "faq": {
       const p = await pageFor(site, input.url);
       return { promptInput: { domain: site.domain, url: p.url, h1: p.h1, text: p.text_excerpt }, meta: { page_url: p.url } };
+    }
+    case "answer": {
+      const p = await pageFor(site, input.url);
+      const want = input.question.toLowerCase().replace(/\s+/g, " ").trim();
+      const q = (p.aeo?.questions || []).find((x) => x.q.toLowerCase().replace(/\s+/g, " ").trim() === want) || (p.aeo?.questions || []).find((x) => x.q.toLowerCase().includes(want.slice(0, 40)));
+      return { promptInput: { domain: site.domain, url: p.url, question: q?.q || input.question, current: q?.answer || "", text: p.text_excerpt }, meta: { page_url: p.url, question: q?.q || input.question, current: q?.answer || "" } };
     }
     case "brief": {
       const runId = await latestRunId(site.id);
@@ -98,6 +105,9 @@ export async function persistOutput(task, site, aiJob, output, meta, conn = db) 
       return { suggestions: 1 };
     case "faq":
       await mk("faq", `FAQ for ${pathOf(meta.page_url) || "/"}`, meta.page_url, output);
+      return { suggestions: 1 };
+    case "answer":
+      await mk("answer", `Direct answer: ${meta.question.slice(0, 200)}`, meta.page_url, { ...output, question: meta.question, current: meta.current });
       return { suggestions: 1 };
     case "brief":
       await mk("content_brief", `Brief: ${output.title}`, meta.page_url, { ...output, keyword: meta.keyword });

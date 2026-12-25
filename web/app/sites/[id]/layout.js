@@ -12,6 +12,8 @@ const TABS = [
   { href: "/pages", label: "Pages" },
   { href: "/links", label: "Links" },
   { href: "/content", label: "Content" },
+  { href: "/aeo", label: "AEO" },
+  { href: "/geo", label: "GEO" },
   { href: "/keywords", label: "Keywords", count: (d) => d.auto?.keywords.length },
   { href: "/ai", label: "AI", count: (d) => d.pending },
   { href: "/search-console", label: "Search Console" },

@@ -1,14 +1,32 @@
 import Link from "next/link";
-import { APP_NAME, LEGAL_UPDATED, SUPPORT_EMAIL } from "../../lib/site";
+import { APP_NAME, LEGAL_UPDATED, SITE_URL, SUPPORT_EMAIL } from "../../lib/site";
 
-export const metadata = { title: `Terms of Service | ${APP_NAME}` };
+export const metadata = {
+  title: `Terms of Service | ${APP_NAME}`,
+  description: `Read ${APP_NAME}'s Terms of Service to understand your rights and responsibilities when using our SEO audit and keyword research tool.`,
+  ...(SITE_URL && { alternates: { canonical: `${SITE_URL}/terms` } }),
+};
 
 export default function Terms() {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: `Terms of Service | ${APP_NAME}`,
+    url: SITE_URL ? `${SITE_URL}/terms` : undefined,
+    description: `Read ${APP_NAME}'s Terms of Service to understand your rights and responsibilities when using our SEO audit and keyword research tool.`,
+  };
   return (
     <div className="wrap page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       <article className="card legal">
         <h1>Terms of Service</h1>
         <p className="muted">Last updated: {LEGAL_UPDATED}</p>
+
+        <p>
+          These terms govern your use of {APP_NAME}, an SEO audit and keyword research platform. By creating an
+          account or using any part of the service you agree to these terms. If you do not agree, please do not use
+          the service.
+        </p>
 
         <h2>1. The service</h2>
         <p>

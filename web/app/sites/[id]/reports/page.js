@@ -30,6 +30,8 @@ export default function Reports() {
             <Stat label="Pages" value={r.pages} sub={r.delta ? `${sign(r.delta.pages)} vs previous` : `${r.pages_ok} returned 200`} />
             <Stat label="High issues" value={r.issues.high} tone={r.issues.high ? "high" : "ok"} sub={r.delta ? `${sign(r.delta.high)}` : ""} />
             <Stat label="Medium / low" value={`${r.issues.med} / ${r.issues.low}`} sub={r.delta ? `${sign(r.delta.med)} / ${sign(r.delta.low)}` : ""} />
+            {r.aeo?.score != null && <Stat label="AEO score" value={`${r.aeo.score}/100`} tone={r.aeo.score >= 70 ? "ok" : r.aeo.score >= 40 ? "med" : "high"} sub={r.delta?.aeo != null ? `${sign(r.delta.aeo)} vs previous` : "answer readiness"} />}
+            {r.geo?.score != null && <Stat label="GEO readiness" value={`${r.geo.score}/100`} tone={r.geo.score >= 70 ? "ok" : r.geo.score >= 40 ? "med" : "high"} sub={r.delta?.geo != null ? `${sign(r.delta.geo)} vs previous` : "AI search readiness"} />}
           </div>
           <div className="split">
             <Card title={`Report #${sel.id} · ${when(sel.created_at)}`}>

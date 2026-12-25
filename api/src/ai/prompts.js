@@ -65,6 +65,14 @@ export const TASKS = {
     build: (i) => `Website: ${i.domain}\nKeyword clusters (id: terms):\n${i.clusters.map((c) => `${c.id}: ${clip(c.terms.join(", "), 300)}`).join("\n")}\n\nFor each cluster give a short human topic name (2-5 words, the page/article it should become) and the dominant search intent (informational, commercial, transactional or navigational). Key: clusters (id, name, intent).`,
     post: (o) => o,
   },
+  answer: {
+    version: "answer.v1", maxTokens: 500,
+    schema: { type: "object", properties: { answer: { type: "string" }, points: { type: "array", items: { type: "string" } } }, required: ["answer", "points"] },
+    validate: z.object({ answer: z.string().trim().min(20).max(600), points: z.array(z.string().trim().min(3).max(200)).max(5) }),
+    build: (i) => `Website: ${i.domain}\nPage: ${i.url}\nQuestion heading on the page: ${clip(i.question, 220)}\nCurrent text under that heading:\n${clip(i.current, 800) || "(nothing)"}\nPage text (excerpt):\n${clip(i.text, 2500)}\n\n` +
+      "Rewrite the passage under this question in answer-first form for answer engines: 'answer' = a direct answer in 1-3 sentences (25-60 words) that could stand alone as a snippet; 'points' = 2-4 short supporting bullet points. Use only facts from the page text. Keys: answer, points.",
+    post: (o) => ({ answer: o.answer.slice(0, 600), points: o.points.slice(0, 4) }),
+  },
   explain: {
     version: "explain.v1", maxTokens: 700,
     schema: { type: "object", properties: { explanation: { type: "string" }, why_it_matters: { type: "string" }, steps: { type: "array", items: { type: "string" } } }, required: ["explanation", "why_it_matters", "steps"] },

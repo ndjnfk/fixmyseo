@@ -29,6 +29,13 @@ Migrations live in `db/migrations/NNN_*.sql`, applied in order by `api/src/db/mi
 | google_connections | org_id UNIQUE, refresh_token_enc, scope | OAuth |
 | gsc_daily | org_id, site_id, date, query, page, clicks, impressions, ctr, position, row_hash UNIQUE | Search Console history |
 | alerts, index_status, job_log | (as before) | automation |
+| pages (+010) | aeo_score, aeo_json (question headings + answer excerpts, FAQ widgets, author, dates, schema report) | AEO per page |
+| geo_prompts | id, org_id, site_id, prompt, prompt_hash, category, active, UNIQUE(site_id,prompt_hash) | GEO prompt set |
+| geo_competitors | id, org_id, site_id, name, aliases_json, domains_json, UNIQUE(site_id,name) | share of voice |
+| geo_answers | id, org_id, site_id, prompt_id, engine, source(manual/csv/api), answer_text, answer_hash, brand_mentioned, brand_cited, brand_position, brand_rank, analysis_json, collected_at, UNIQUE(prompt_id,engine,answer_hash) | collected AI answers |
+| geo_mentions | answer_id, site_id, entity_type(brand/competitor/domain), name, mentions, position, cited, cited_urls_json | per-answer entities |
+
+Metric `geo_answers` (monthly) uses the same `usage_monthly` reservation flow as `crawl_pages` / `ai_ops`; `geo_prompts` is a count limit.
 
 Quota rule: a request may proceed only if `used + reserved + n <= limit` for the current period, enforced by a single
 `UPDATE ... WHERE` statement (atomic under MySQL row locking). Workers call `settle(metric, reserved, actual)`.

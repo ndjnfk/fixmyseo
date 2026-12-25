@@ -3,6 +3,8 @@ import crypto from "node:crypto";
 import * as cheerio from "cheerio";
 import { normalizeUrl, sameSite, SKIP_EXT } from "../lib/url.js";
 import { pageSignals, visibleText } from "./quality.js";
+import { parseJsonLd, validateSchema } from "./schema.js";
+import { aeoScore, aeoSignals } from "./aeo.js";
 
 export function emptyRow(url) {
   return {
@@ -28,24 +30,14 @@ export function analyzeHtml(url, html, { finalUrl = url } = {}) {
   row.h2s = $("h2").map((_, e) => $(e).text().trim().replace(/\s+/g, " ").slice(0, 200)).get().filter(Boolean).slice(0, 50);
   row.headings = $("h1,h2,h3").map((_, e) => ({ tag: e.tagName.toLowerCase(), text: $(e).text().trim().replace(/\s+/g, " ").slice(0, 200) })).get().slice(0, 100);
   const canon = $('link[rel="canonical" i]').attr("href");
-  row.canonical = canon ? (normalizeUrl(canon.trim(), finalUrl) || canon.trim()) : "";
+  // keep the absolute URL as written (a double slash like https://x.com//page is a real canonical defect); issues.js normalises when comparing
+  row.canonical = canon ? (() => { try { return new URL(canon.trim(), finalUrl).href; } catch { return canon.trim(); } })() : "";
   row.robots_meta = ($('meta[name="robots" i]').attr("content") || "").trim().toLowerCase();
   row.lang = ($("html").attr("lang") || "").trim();
 
-  const types = [];
-  $('script[type="application/ld+json"]').each((_, s) => {
-    let data;
-    try { data = JSON.parse($(s).text() || ""); } catch { return; }
-    let items = Array.isArray(data) ? data : [data];
-    for (const it of [...items]) if (it && Array.isArray(it["@graph"])) items = items.concat(it["@graph"]);
-    for (const it of items) {
-      if (it && typeof it === "object" && it["@type"]) {
-        const t = it["@type"];
-        types.push(...(Array.isArray(t) ? t.map(String) : [String(t)]));
-      }
-    }
-  });
-  row.schema_types = [...new Set(types)].join(",").slice(0, 500);
+  const ld = parseJsonLd($);
+  const schema = validateSchema(ld.items, { invalid: ld.invalid });
+  row.schema_types = schema.types.join(",").slice(0, 500);
 
   const imgs = $("img");
   row.img_count = imgs.length;
@@ -59,7 +51,7 @@ export function analyzeHtml(url, html, { finalUrl = url } = {}) {
     const rel = ($(a).attr("rel") || "").toLowerCase();
     links.push({
       url: abs, anchor: $(a).text().trim().replace(/\s+/g, " ").slice(0, 255),
-      nofollow: /\bnofollow\b/.test(rel), internal: sameSite(abs, finalUrl), asset: SKIP_EXT.test(abs),
+      nofollow: /\bnofollow\b/.test(rel), internal: sameSite(abs, finalUrl), asset: SKIP_EXT.test(abs) || /\/cdn-cgi\//.test(abs), // Cloudflare-internal links (e.g. email-protection) are not site pages
     });
   });
 
@@ -70,6 +62,9 @@ export function analyzeHtml(url, html, { finalUrl = url } = {}) {
   row.word_count = text ? text.split(/\s+/).length : 0;
   row.content_hash = crypto.createHash("md5").update(text.toLowerCase().slice(0, 20000)).digest("hex");
   row.signals = { ...sig, ...textSignals(text) };
+  // AEO: question/answer structure, FAQ, author/date, schema validity (DOM still intact here)
+  row.aeo = aeoSignals($, { schema, text, externalLinks: links.filter((l) => !l.internal && !l.asset).length });
+  row.aeo_score = aeoScore(row).score;
   return { row, links };
 }
 

@@ -1,5 +1,5 @@
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const BASE = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
+const API = process.env.NEXT_PUBLIC_API_URL || (BASE ? `${BASE}/api` : "http://localhost:4000");
 const KEY = "fixmyseo_token";
 const ORG = "fixmyseo_org";
 // Token cookie mein, sirf is app ke path par. Same domain ke doosre apps localStorage.clear() karein to bhi login nahi tootta.

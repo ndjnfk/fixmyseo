@@ -28,6 +28,8 @@ export function buildReport({ site, run, rows, issues, summary, previous }) {
     avg_words: ok.length ? Math.round(ok.reduce((a, r) => a + (r.word_count || 0), 0) / ok.length) : null,
     with_schema: ok.filter((r) => r.schema_types).length,
     site_stats: summary._site || null,
+    aeo: summary._aeo || null,
+    geo: summary._geo ? { score: summary._geo.score, checks: summary._geo.checks, bots: summary._geo.bots } : null,
     top_issues: Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([type, n]) => ({ type, count: n })),
     delta: null,
   };
@@ -46,6 +48,8 @@ export function buildReport({ site, run, rows, issues, summary, previous }) {
       previous_run_id: p.run_id, previous_at: p.generated_at,
       score: score - (p.score ?? score), pages: rows.length - (p.pages ?? rows.length),
       high: counts.high - (p.issues?.high ?? 0), med: counts.med - (p.issues?.med ?? 0), low: counts.low - (p.issues?.low ?? 0),
+      aeo: report.aeo?.score != null && p.aeo?.score != null ? report.aeo.score - p.aeo.score : null,
+      geo: report.geo?.score != null && p.geo?.score != null ? report.geo.score - p.geo.score : null,
       fixed, regressed,
     };
   }

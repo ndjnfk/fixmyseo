@@ -7,6 +7,7 @@ import { useSite } from "../SiteContext";
 const TASKS = [
   { key: "titles", label: "Titles & meta", needs: ["url", "keyword?"], desc: "3 title and 3 meta description options for a crawled page." },
   { key: "faq", label: "FAQ ideas", needs: ["url"], desc: "4-6 questions and answers based only on the page text." },
+  { key: "answer", label: "Answer-first rewrite", needs: ["url", "question"], desc: "Rewrites the passage under a question heading as a 25-60 word direct answer plus supporting points (AEO)." },
   { key: "brief", label: "Content brief", needs: ["keyword", "url?"], desc: "Outline, FAQs, internal links and the human input needed for a new or existing page." },
   { key: "explain", label: "Explain an issue", needs: ["issue_type"], desc: "Plain-language explanation and fix steps for an audit issue type." },
   { key: "cluster-names", label: "Name keyword clusters", needs: [], desc: "Gives each deterministic keyword cluster a human topic name." },
@@ -25,6 +26,15 @@ function Payload({ s }) {
       );
     case "faq":
       return <ul style={{ margin: 0 }}>{p.faqs?.map((f, i) => <li key={i}><b>{f.question}</b><div className="muted">{f.answer}</div></li>)}</ul>;
+    case "answer":
+      return (
+        <div className="stack" style={{ gap: 8 }}>
+          <div><b>{p.question}</b></div>
+          {p.current && <div className="muted small">Current: {p.current}</div>}
+          <div><Badge tone="info">direct answer</Badge> {p.answer} <span className="muted small">({p.answer?.split(/\s+/).length} words)</span></div>
+          {p.points?.length > 0 && <ul style={{ margin: "4px 0" }}>{p.points.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        </div>
+      );
     case "content_brief":
       return (
         <div className="stack" style={{ gap: 8 }}>
@@ -44,7 +54,7 @@ export default function AI() {
   const { id, data, canEdit, loadPending } = useSite();
   const [status, setStatus] = useState(null);
   const [task, setTask] = useState("titles");
-  const [f, setF] = useState({ url: "", keyword: "", issue_type: "" });
+  const [f, setF] = useState({ url: "", keyword: "", issue_type: "", question: "" });
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -68,7 +78,7 @@ export default function AI() {
     e.preventDefault();
     setErr(""); setMsg(""); setBusy("Queued...");
     const body = task === "titles" ? { url: f.url, ...(f.keyword ? { keyword: f.keyword } : {}) }
-      : task === "faq" ? { url: f.url } : task === "brief" ? { keyword: f.keyword, ...(f.url ? { url: f.url } : {}) }
+      : task === "faq" ? { url: f.url } : task === "answer" ? { url: f.url, question: f.question } : task === "brief" ? { keyword: f.keyword, ...(f.url ? { url: f.url } : {}) }
         : task === "explain" ? { issue_type: f.issue_type } : {};
     try {
       const r = await api(`/sites/${id}/ai/${task}`, { method: "POST", body });
@@ -105,6 +115,11 @@ export default function AI() {
               {t.needs.some((n) => n.startsWith("keyword")) && (
                 <Field label={`Target keyword${t.needs.includes("keyword?") ? " (optional)" : ""}`}>
                   <input value={f.keyword} onChange={(e) => setF({ ...f, keyword: e.target.value })} placeholder="kundli matching" required={t.needs.includes("keyword")} />
+                </Field>
+              )}
+              {t.needs.includes("question") && (
+                <Field label="Question heading" hint="Copy a question heading from the page (see AEO -> page detail).">
+                  <input value={f.question} onChange={(e) => setF({ ...f, question: e.target.value })} placeholder="How many gunas are needed for marriage?" required />
                 </Field>
               )}
               {t.needs.includes("issue_type") && (

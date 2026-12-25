@@ -20,6 +20,8 @@ import { auditRoutes } from "./routes/audit.js";
 import { googleRoutes } from "./routes/google.js";
 import { automationRoutes } from "./routes/automation.js";
 import { insightRoutes } from "./routes/insights.js";
+import { aeoRoutes } from "./routes/aeo.js";
+import { geoRoutes } from "./routes/geo.js";
 import { SsrfError } from "./lib/ssrf.js";
 
 export function createApp() {
@@ -57,6 +59,8 @@ export function createApp() {
   const google = googleRoutes(app);
   automationRoutes(app, { google });
   insightRoutes(app);
+  aeoRoutes(app);
+  geoRoutes(app);
 
   app.use((_req, res) => res.status(404).json({ error: "not found" }));
   // eslint-disable-next-line no-unused-vars

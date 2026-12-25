@@ -8,6 +8,7 @@
 | 4 Local AI | Ollama client (JSON schema, timeouts, retries), tasks: titles/meta, brief, FAQ, cluster names, issue explanation; metering; suggestions + approval; disabled-AI mode; mock-Ollama tests | done |
 | 5 Plans + quotas | plans/subscriptions/usage tables, atomic reservation, enforcement in API and workers, test-mode plan change, HMAC webhook with dedupe, concurrency tests | done (real gateway = follow-up, needs merchant account) |
 | 6 Search data + launch | GSC sync as queued job with backoff, scheduler on BullMQ repeatables, backup/restore script, runbook | done (load tests + monitoring stack = follow-up) |
+| 7 AEO + GEO | JSON-LD validator, per-page answer-readiness signals/score/issues inside the audit, question coverage from GSC + keywords, FAQ JSON-LD generator, AI `answer` task; GEO readiness (AI bots, llms.txt, entity schema) in the report, prompt set + pasted/CSV answers, mention/citation/share-of-voice metrics, plan limits (`geo_prompts`, `geo_answers`), AEO and GEO tabs | done (permitted-API / BYOK answer collection = follow-up) |
 
 ## Follow-ups (not in this iteration)
 * Razorpay (or other India gateway) live integration: needs merchant account; `billing/webhook/:provider` is ready for it.
@@ -15,6 +16,8 @@
 * Playwright rendering for JS-only sites (opt-in per site; heavy on a small VPS).
 * Monitoring/alerting (Prometheus exporter) and load tests.
 * Export to PDF/CSV (CSV export of issues exists via JSON; PDF is a follow-up).
+* GEO answer collection through permitted APIs with the customer's own key (BYOK) and scheduled runs; `geo_answers.source='api'`
+  and the provider slot are reserved for it. Scraping AI products is out of scope by design.
 
 ## Running
 

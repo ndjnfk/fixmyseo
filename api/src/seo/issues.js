@@ -30,12 +30,31 @@ export const ISSUE_META = {
   missing_sitemap: { severity: "high", title: "No sitemap.xml", how: "Publish /sitemap.xml and reference it in robots.txt." },
   missing_robots: { severity: "med", title: "No robots.txt", how: "Add a robots.txt with a Sitemap: line." },
   robots_no_sitemap: { severity: "low", title: "robots.txt has no Sitemap line", how: "Add `Sitemap: https://.../sitemap.xml` to robots.txt." },
+  sitemap_malformed_urls: { severity: "med", title: "Sitemap URLs have a double slash", how: "Generate sitemap URLs without a doubled slash (https://site.com/page, not https://site.com//page); they create duplicate URLs." },
   sitemap_url_error: { severity: "med", title: "Sitemap lists a broken URL", how: "Remove non-200 URLs from the sitemap." },
   title_h1_mismatch: { severity: "low", title: "Title and H1 disagree", how: "Make the H1 repeat the main topic of the title." },
   about_missing: { severity: "med", title: "No About page", how: "Create an About page with the real person/team, experience and contact details." },
   weak_author_identity: { severity: "med", title: "Expert identity is weak", how: "Add a full name, real photo, training, years of practice, media mentions and Person schema." },
   risky_claims: { severity: "med", title: "Promises of guaranteed results", how: "Replace promise words with honest wording; never promise a cure or a result." },
   ymyl_no_disclaimer: { severity: "med", title: "Health/legal topic without disclaimer", how: "Add a clear disclaimer on these pages and a /disclaimer page." },
+  // AEO: answer-engine readiness (api/src/seo/aeo.js)
+  aeo_question_no_answer: { severity: "med", title: "Question heading without a direct answer", how: "Put a 15-90 word answer (or a list/table) immediately under each question heading." },
+  aeo_long_answer: { severity: "low", title: "Answer under a question is too long", how: "Lead with a 1-3 sentence direct answer, then expand below it." },
+  aeo_faq_without_schema: { severity: "low", title: "Visible FAQ without FAQPage schema", how: "Add FAQPage JSON-LD that repeats the visible questions and answers (the AEO tab generates it)." },
+  aeo_faq_schema_mismatch: { severity: "med", title: "FAQPage schema does not match visible content", how: "Schema questions must appear on the page. Remove hidden FAQs or show them." },
+  aeo_schema_invalid: { severity: "med", title: "Structured data has missing fields", how: "Fix the listed fields (e.g. acceptedAnswer.text, author, datePublished) so the markup is eligible for rich results." },
+  aeo_long_paragraphs: { severity: "low", title: "Long paragraphs", how: "Keep paragraphs under 120 words; answer engines lift short, self-contained passages." },
+  aeo_intro_too_long: { severity: "low", title: "Opening paragraph too long", how: "Open with a 20-80 word paragraph that states the answer or what the page is about." },
+  aeo_heading_jumps: { severity: "low", title: "Heading levels skip", how: "Use H2 for sections and H3 inside them; never jump from H1 to H3." },
+  aeo_no_author: { severity: "low", title: "Article without an author", how: "Add a byline with a real name and Person schema (author field in Article)." },
+  aeo_no_date: { severity: "low", title: "Article without a date", how: "Show a published/updated date and add datePublished / dateModified." },
+  aeo_stale_content: { severity: "low", title: "Content not updated in 18+ months", how: "Review the page, refresh facts and update dateModified." },
+  aeo_no_questions: { severity: "low", title: "Long page without questions or FAQ", how: "Add question-phrased H2/H3 headings or an FAQ section for the questions people actually ask." },
+  // GEO: AI search readiness (api/src/seo/geo.js)
+  geo_ai_bot_blocked: { severity: "low", title: "AI crawlers blocked in robots.txt", how: "Allow GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot and Google-Extended unless you deliberately opt out of AI answers." },
+  geo_no_llms_txt: { severity: "low", title: "No llms.txt", how: "Publish /llms.txt: a short Markdown summary of the site, key pages and audience." },
+  geo_no_entity_schema: { severity: "med", title: "No Organization / Person schema on homepage", how: "Add Organization (or LocalBusiness / Person) JSON-LD with name, url, logo, description and sameAs." },
+  geo_entity_no_sameas: { severity: "low", title: "Entity schema has no sameAs profiles", how: "Add sameAs links to social profiles, Wikidata, Google Business and directories." },
 };
 
 export function detectIssues(rows, { base, linkGraph = [], sitemapUrls = [], robotsBlocked = [] } = {}) {
@@ -45,6 +64,8 @@ export function detectIssues(rows, { base, linkGraph = [], sitemapUrls = [], rob
   };
   const ok = rows.filter((r) => r.status === 200);
   const pub = ok.filter((r) => !isPrivatePath(r.url));
+  // noindex pages SEO checks se bahar — content quality issues unpe apply nahi hone chahiye
+  const indexable = pub.filter((r) => !/noindex/.test(r.robots_meta || ""));
   const byUrl = new Map(rows.map((r) => [r.url, r]));
   const https = base?.startsWith("https://");
 
@@ -57,7 +78,7 @@ export function detectIssues(rows, { base, linkGraph = [], sitemapUrls = [], rob
   add("multiple_h1", "med", pub.filter((r) => r.h1_count > 1), (r) => `${r.h1_count} H1 tags`);
   add("missing_canonical", "med", pub.filter((r) => !r.canonical));
   add("canonical_external", "high", pub.filter((r) => r.canonical && hostOf(r.canonical) && hostOf(r.canonical) !== hostOf(r.url)), (r) => r.canonical);
-  add("canonical_mismatch", "med", pub.filter((r) => r.canonical && hostOf(r.canonical) === hostOf(r.url) && normalizeUrl(r.canonical) !== normalizeUrl(r.url)), (r) => `canonical: ${r.canonical}`);
+  add("canonical_mismatch", "med", pub.filter((r) => r.canonical && hostOf(r.canonical) === hostOf(r.url) && (normalizeUrl(r.canonical) !== normalizeUrl(r.url) || /^[a-z]+:\/\/[^/]+\/\//i.test(r.canonical))), (r) => (/^[a-z]+:\/\/[^/]+\/\//i.test(r.canonical) ? `canonical has a double slash: ${r.canonical}` : `canonical: ${r.canonical}`));
   add("title_length", "med", pub.filter((r) => r.title && !(r.title_len >= 25 && r.title_len <= 60)), (r) => `${r.title_len} chars`);
   add("meta_length", "med", pub.filter((r) => r.meta_desc && !(r.meta_len >= 70 && r.meta_len <= 160)), (r) => `${r.meta_len} chars`);
 
@@ -70,9 +91,9 @@ export function detectIssues(rows, { base, linkGraph = [], sitemapUrls = [], rob
   add("duplicate_meta_description", "med", group("meta_desc"));
   add("duplicate_content", "med", group("content_hash").filter((r) => r.word_count >= 50), (r) => `${r.word_count} words identical to another page`);
 
-  add("no_structured_data", "low", pub.filter((r) => !r.schema_types));
-  add("thin_content", "low", pub.filter((r) => r.word_count < 300), (r) => `${r.word_count} words`);
-  add("images_missing_alt", "low", pub.filter((r) => r.imgs_no_alt > 0), (r) => `${r.imgs_no_alt} images`);
+  add("no_structured_data", "low", indexable.filter((r) => !r.schema_types));
+  add("thin_content", "low", indexable.filter((r) => r.word_count < 300), (r) => `${r.word_count} words`);
+  add("images_missing_alt", "low", indexable.filter((r) => r.imgs_no_alt > 0), (r) => `${r.imgs_no_alt} images`);
   add("slow_response", "low", pub.filter((r) => r.time_s > 2), (r) => `${r.time_s}s`);
   add("missing_lang", "low", pub.filter((r) => !r.lang));
   if (https) add("mixed_content_http", "med", pub.filter((r) => r.url.startsWith("http://")));

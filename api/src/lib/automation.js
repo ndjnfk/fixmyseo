@@ -4,7 +4,7 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { db, json, one } from "../db.js";
 import { enqueue } from "./queue.js";
-import { planFor, reserve } from "./quota.js";
+import { planFor, period } from "./quota.js";
 import { isPrivatePath } from "./url.js";
 import * as google from "./google.js";
 import { Ctx, basicResearch, scoreTerms } from "../seo/keywords.js";
@@ -16,6 +16,7 @@ export const DEFAULTS = {
   keywords: { seeds: "", exclude: "" },
   alerts: { webhook: "", pause_on_drop_pct: 25 },
   crawl: { max_pages: 0 }, // 0 = plan default
+  geo: { brand: "", aliases: "" }, // brand name + comma-separated aliases used to detect mentions in AI answers (empty = domain label)
 };
 
 export const DAILY = ["gsc", "alerts", "indexing"];
@@ -29,6 +30,7 @@ export const configSchema = z.object({
   keywords: z.object({ seeds: z.string().max(3000), exclude: z.string().max(2000) }),
   alerts: z.object({ webhook: z.string().regex(/^$|^https:\/\//, "https URL"), pause_on_drop_pct: z.number().int().min(5).max(90) }),
   crawl: z.object({ max_pages: z.number().int().min(0).max(config.CRAWL_HARD_MAX_PAGES) }).optional(),
+  geo: z.object({ brand: z.string().max(120), aliases: z.string().max(1000) }).optional(),
 });
 
 export function mergeConfig(stored) {
@@ -59,8 +61,8 @@ export async function startAudit({ site, userId = null, maxPages }) {
   const cfg = getConfig(site);
   const want = maxPages || cfg.crawl?.max_pages || config.CRAWL_MAX_PAGES_DEFAULT;
   const pages = Math.max(1, Math.min(want, plan.limits.crawl_pages ?? config.CRAWL_HARD_MAX_PAGES, config.CRAWL_HARD_MAX_PAGES));
-  const q = await reserve(site.org_id, "crawl_pages", pages);
-  if (!q.ok) return { ok: false, status: 402, body: { error: "monthly crawl quota exceeded", metric: "crawl_pages", limit: q.limit, used: q.used, reserved: q.reserved, plan: q.plan } };
+  // Monthly crawl quota check disabled: nothing is reserved, usage is still recorded on settle.
+  const q = { ok: true, period: period() };
   const [r] = await db.query("INSERT INTO crawl_runs (org_id, site_id, status, config_json) VALUES (?,?,'queued',?)",
     [site.org_id, site.id, JSON.stringify({ max_pages: pages })]);
   const runId = r.insertId;
@@ -68,12 +70,10 @@ export async function startAudit({ site, userId = null, maxPages }) {
   try {
     ({ job } = await enqueue({
       orgId: site.org_id, siteId: site.id, queue: "crawl", type: "audit", key: `audit:${site.id}:${runId}`, userId,
-      payload: { runId, maxPages: pages, reserved: pages, period: q.period },
+      payload: { runId, maxPages: pages, reserved: 0, period: q.period },
     }));
   } catch (e) {
     await db.query("UPDATE crawl_runs SET status='failed', error=? WHERE id=?", ["queue unavailable: " + e.message.slice(0, 200), runId]);
-    const { release } = await import("./quota.js");
-    await release(site.org_id, "crawl_pages", pages, q.period);
     return { ok: false, status: 503, body: { error: "queue unavailable" } };
   }
   await db.query("UPDATE crawl_runs SET job_id=? WHERE id=?", [job.id, runId]);

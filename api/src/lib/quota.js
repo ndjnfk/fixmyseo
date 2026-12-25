@@ -3,7 +3,7 @@
 import { db, json, one } from "../db.js";
 
 export const period = (d = new Date()) => d.toISOString().slice(0, 7);
-export const METRICS = ["crawl_pages", "ai_ops"];
+export const METRICS = ["crawl_pages", "ai_ops", "geo_answers"];
 
 export async function freePlan() {
   const p = await one("SELECT * FROM plans WHERE code='free'");
